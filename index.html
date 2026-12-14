@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>太史公書｜全民共編史官模擬器</title>
+  <style>
+    :root {
+      --bg: #f3ebd9;
+      --paper: #faf5e8;
+      --ink: #2b2118;
+      --red: #9e2a2b;
+      --gold: #b58938;
+      --border: #cbbba0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+      line-height: 1.7;
+      padding: 16px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      border-bottom: 3px double var(--ink);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+    h1 { font-size: 1.8rem; letter-spacing: 4px; color: var(--red); }
+    .subtitle { font-size: 0.9rem; color: #5c4b3b; margin-top: 4px; }
+    
+    /* 史官身分卡 */
+    .officer-bar {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    .badge {
+      background: var(--red);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 0.8rem;
+    }
+
+    /* 上奏表單區 */
+    .editor-box {
+      background: var(--paper);
+      border: 2px solid var(--ink);
+      padding: 16px;
+      margin-bottom: 24px;
+      position: relative;
+    }
+    .editor-title {
+      font-weight: bold;
+      margin-bottom: 10px;
+      color: var(--red);
+      display: flex;
+      justify-content: space-between;
+    }
+    .form-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    select, input, textarea {
+      font-family: inherit;
+      background: #fffdf8;
+      border: 1px solid var(--border);
+      padding: 8px;
+      color: var(--ink);
+      font-size: 0.95rem;
+    }
+    textarea {
+      width: 100%;
+      height: 85px;
+      resize: vertical;
+      margin-bottom: 10px;
+    }
+    button {
+      background: var(--ink);
+      color: #faf5e8;
+      border: none;
+      padding: 10px 18px;
+      font-family: inherit;
+      font-size: 1rem;
+      cursor: pointer;
+      letter-spacing: 2px;
+      width: 100%;
+    }
+    button:disabled { background: #8c7f70; cursor: not-allowed; }
+    button:hover:not(:disabled) { background: var(--red); }
+
+    /* 篩選頁籤 */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 8px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .tab.active {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+    }
+
+    /* 史料卡片 */
+    .record-card {
+      background: var(--paper);
+      border-left: 4px solid var(--ink);
+      border-top: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .record-card.orthodox { border-left-color: var(--red); }
+    .record-card.unofficial { border-left-color: #7a7a7a; opacity: 0.92; }
+    
+    .rec-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: #6b5847;
+      margin-bottom: 6px;
+      border-bottom: 1px dashed var(--border);
+      padding-bottom: 4px;
+    }
+    .rec-tag {
+      color: var(--red);
+      font-weight: bold;
+    }
+    .rec-content {
+      font-size: 1.05rem;
+      margin-bottom: 10px;
+      white-space: pre-wrap;
+    }
+    .rec-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: #6b5847;
+    }
+    .vote-btn {
+      width: auto;
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      background: transparent;
+      color: var(--red);
+      border: 1px solid var(--red);
+      letter-spacing: 0;
+    }
+    .vote-btn.voted {
+      background: var(--red);
+      color: #fff;
+    }
+    .loading { text-align: center; padding: 30px; color: #6b5847; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>大炎皇朝實錄</h1>
+    <div class="subtitle">直筆書天下，曲筆亂春秋｜眾人共編編年史</div>
+  </header>
+
+  <div class="officer-bar">
+    <div>您的官職：<strong id="my-name">分配中...</strong></div>
+    <span class="badge" id="my-rank">見習史官</span>
+  </div>
+
+  <div class="editor-box">
+    <div class="editor-title">
+      <span>【上奏史料】</span>
+      <span id="current-era-display">當前紀年：炎武元年</span>
+    </div>
+    <div class="form-row">
+      <select id="season-select">
+        <option value="春">春</option>
+        <option value="夏">夏</option>
+        <option value="秋">秋</option>
+        <option value="冬">冬</option>
+      </select>
+      <select id="tag-select">
+        <option value="朝政">【朝政】君臣議事</option>
+        <option value="征伐">【征伐】戰事動盪</option>
+        <option value="天象">【天象】災異祥瑞</option>
+        <option value="民情">【民情】市井流言</option>
+        <option value="秘聞">【秘聞】宮廷隱事</option>
+      </select>
+      <input type="text" id="custom-author" placeholder="可自訂史官名號（選填）" style="flex:1;">
+    </div>
+    <textarea id="content-input" placeholder="請用史書筆法記載當下發生之事（例如：帝疑丞相專權，於殿前奪其兵符，朝野震動...）"></textarea>
+    <button id="submit-btn" onclick="submitRecord()">錄入史冊</button>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('all', this)">全部史料</div>
+    <div class="tab" onclick="switchTab('orthodox', this)">《正史》(≥3票採信)</div>
+    <div class="tab" onclick="switchTab('unofficial', this)">《野史存疑》</div>
+  </div>
+
+  <div id="timeline" class="loading">正在開啟皇室藏書閣竹簡...</div>
+
+  <script>
+    // ★ 1. 請在下方引號內填入你部署好的 Google Apps Script 網址
+    const GAS_URL = "填入你的GAS網址";
+
+    // ★ 2. 初始種子史料（當試算表還沒有資料時顯示，幫你暖場用）
+    const SEED_RECORDS = [
+      { id: "SEED-1", year: 1, season: "春", author: "太史令·子虛", tag: "朝政", content: "高祖定鼎中原，建國號曰「炎」，改元炎武。大封功臣七十二人，然北境匈奴猶虎視眈眈。", votes: 5 },
+      { id: "SEED-2", year: 1, season: "秋", author: "起居郎·墨客", tag: "秘聞", content: "太子於獵場遇刺，侍衛獲刺客遺落之銅符，其紋竟似二皇子府中舊物，帝聞之默然不語。", votes: 4 }
+    ];
+
+    let allRecords = [];
+    let currentFilter = "all";
+    let currentYear = 1;
+
+    // 初始化史官隨機身分
+    function initOfficer() {
+      let savedName = localStorage.getItem("historian_name");
+      if (!savedName) {
+        const titles = ["太史令", "起居郎", "著作郎", "編修", "校書郎", "蘭台令史"];
+        const names = ["無名", "子長", "孟堅", "君實", "永叔", "晦翁", "微之", "玄齡"];
+        savedName = titles[Math.floor(Math.random() * titles.length)] + "·" + names[Math.floor(Math.random() * names.length)] + "#" + Math.floor(100 + Math.random() * 899);
+        localStorage.setItem("historian_name", savedName);
+      }
+      document.getElementById("my-name").textContent = savedName;
+      document.getElementById("custom-author").value = savedName;
+    }
+
+    // 載入雲端史料
+    async function loadRecords() {
+      if (GAS_URL === "填入你的GAS網址") {
+        allRecords = [...SEED_RECORDS];
+        updateEraAndRender();
+        return;
+      }
+      try {
+        const res = await fetch(GAS_URL);
+        const data = await res.json();
+        allRecords = data.length > 0 ? data : [...SEED_RECORDS];
+        updateEraAndRender();
+      } catch (err) {
+        document.getElementById("timeline").innerHTML = "<div class='loading'>載入史冊失敗，請確認 GAS 網址是否正確並設為「所有人可存取」。</div>";
+      }
+    }
+
+    // 計算紀年（每累積 4 條史料自動推進 1 年）並渲染畫面
+    function updateEraAndRender() {
+      currentYear = Math.floor(allRecords.length / 4) + 1;
+      document.getElementById("current-era-display").textContent = `當前紀年：炎武 ${currentYear} 年`;
+      renderTimeline();
+    }
+
+    function renderTimeline() {
+      const container = document.getElementById("timeline");
+      const votedIds = JSON.parse(localStorage.getItem("voted_records") || "[]");
+
+      let filtered = allRecords;
+      if (currentFilter === "orthodox") filtered = allRecords.filter(r => r.votes >= 3);
+      if (currentFilter === "unofficial") filtered = allRecords.filter(r => r.votes < 3);
+
+      // 最新史料排最前面
+      const reversed = [...filtered].reverse();
+      if (reversed.length === 0) {
+        container.innerHTML = "<div class='loading'>此卷尚無史料記載，請史官揮毫。</div>";
+        return;
+      }
+
+      container.innerHTML = reversed.map(r => {
+        const isOrthodox = r.votes >= 3;
+        const hasVoted = votedIds.includes(r.id);
+        return `
+          <div class="record-card ${isOrthodox ? 'orthodox' : 'unofficial'}">
+            <div class="rec-header">
+              <span><strong>炎武 ${r.year} 年・${r.season}</strong> <span class="rec-tag">【${r.tag}】</span></span>
+              <span>${isOrthodox ? '📜 入選正史' : '🕯️ 野史存疑'}</span>
+            </div>
+            <div class="rec-content">${escapeHtml(r.content)}</div>
+            <div class="rec-footer">
+              <span>執筆：${escapeHtml(r.author)}</span>
+              <button class="vote-btn ${hasVoted ? 'voted' : ''}" onclick="voteRecord('${r.id}')" ${hasVoted ? 'disabled' : ''}>
+                ${hasVoted ? '已採信' : '採信為正史'} (${r.votes})
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 上奏新史料
+    async function submitRecord() {
+      const content = document.getElementById("content-input").value.trim();
+      const season = document.getElementById("season-select").value;
+      const tag = document.getElementById("tag-select").value;
+      const author = document.getElementById("custom-author").value.trim() || localStorage.getItem("historian_name");
+
+      if (content.length < 5) {
+        alert("史官惜字如金，但也請至少寫滿 5 個字再錄入史冊！");
+        return;
+      }
+
+      // 防洗版冷卻（30秒）
+      const lastPost = Number(localStorage.getItem("last_post_time") || 0);
+      if (Date.now() - lastPost < 30000) {
+        alert("墨跡未乾，請等候 30 秒後再上奏下一條史料。");
+        return;
+      }
+
+      localStorage.setItem("historian_name", author);
+      document.getElementById("my-name").textContent = author;
+
+      const btn = document.getElementById("submit-btn");
+      btn.disabled = true;
+      btn.textContent = "正在刻寫竹簡...";
+
+      const newRecord = {
+        action: "add",
+        year: currentYear,
+        season: season,
+        author: author,
+        tag: tag,
+        content: content
+      };
+
+      if (GAS_URL === "https://script.google.com/macros/s/AKfycbzpsVXieGmRpnb3JVfKBj1pi60LoCELpRTKv57MJZAUmgo3s7AaoJrjLVb3lT8fosD0/exec") {
+        // 單機預覽模式
+        allRecords.push({ ...newRecord, id: "LOCAL-" + Date.now(), votes: 1 });
+        document.getElementById("content-input").value = "";
+        localStorage.setItem("last_post_time", Date.now());
+        updateEraAndRender();
+        btn.disabled = false;
+        btn.textContent = "錄入史冊";
+        return;
+      }
+
+      try {
+        await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify(newRecord)
+        });
+        document.getElementById("content-input").value = "";
+        localStorage.setItem("last_post_time", Date.now());
+        await loadRecords();
+      } catch (err) {
+        alert("上奏失敗，請檢查網路連線。");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "錄入史冊";
+      }
+    }
+
+    // 投票採信
+    async function voteRecord(id) {
+      const votedIds = JSON.parse(localStorage.getItem("voted_records") || "[]");
+      if (votedIds.includes(id)) return;
+
+      votedIds.push(id);
+      localStorage.setItem("voted_records", JSON.stringify(votedIds));
+
+      const target = allRecords.find(r => r.id === id);
+      if (target) target.votes += 1;
+      renderTimeline();
+
+      if (GAS_URL !== "填入你的GAS網址" && !id.startsWith("SEED-")) {
+        await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "vote", id: id })
+        });
+      }
+    }
+
+    function switchTab(type, el) {
+      currentFilter = type;
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      el.classList.add("active");
+      renderTimeline();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    initOfficer();
+    loadRecords();
+  </script>
+</body>
+</html>
